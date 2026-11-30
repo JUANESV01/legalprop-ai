@@ -83,6 +83,12 @@ export const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onNavigate
             >
               III. Términos y Condiciones de Uso
             </a>
+            <a
+              href="#pagos-wompi"
+              className="px-3 py-1.5 rounded-lg bg-white border border-cream-300 hover:border-teal-600 text-xs font-semibold text-slate-800 transition-colors"
+            >
+              IV. Planes, Pagos Wompi y Retracto
+            </a>
           </div>
         </div>
 
@@ -280,15 +286,46 @@ export const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onNavigate
             </p>
           </section>
 
+          <section id="pagos-wompi" className="space-y-3">
+            <div className="p-4 sm:p-5 rounded-xl bg-teal-50/70 border border-teal-200 space-y-3">
+              <h3 className="text-base font-bold text-slate-950 font-display">
+                5. Planes, Pagos con Wompi, Vigencia de 30 Días, Retracto y Reversión (Ley 1480 de 2011)
+              </h3>
+              <ul className="space-y-2 text-xs text-slate-700 leading-relaxed list-disc pl-4">
+                <li>
+                  <strong>Modalidad y precio del Plan Pro:</strong> LegalProp AI ofrece acceso gratuito con límites diarios (<strong>Invitado:</strong> 5 consultas/día; <strong>Cuenta Gratis:</strong> 15 consultas/día, 4 documentos privados y 2 consultas/día con NVIDIA Nemotron) y un plan pago único denominado <strong>LegalProp Pro</strong> por valor de <strong>$55.900 COP</strong> (pesos colombianos) con vigencia de <strong>treinta (30) días calendario</strong>. Incluye consultas ilimitadas bajo política de uso razonable (uso humano individual, prohibida la reventa o automatización masiva), hasta 50 documentos privados, descarga ilimitada de borradores editables (<code>.docx</code>, <code>.pdf</code>, <code>.txt</code>) y acceso completo a los motores Multi-IA disponibles (Google Gemini, Grok AI y NVIDIA Nemotron).
+                </li>
+                <li>
+                  <strong>Sin cobro recurrente automático:</strong> El pago de <strong>$55.900 COP</strong> corresponde a un único periodo de 30 días calendario y <strong>no genera débitos ni renovaciones automáticas</strong>. Al cumplirse el día 30, la cuenta regresa automáticamente al <strong>Plan Gratis</strong> sin eliminar el historial de chats ni los documentos previamente almacenados. Si el usuario realiza un nuevo pago antes de su fecha de vencimiento, los 30 días adicionales se acumulan a partir de la fecha de expiración vigente.
+                </li>
+                <li>
+                  <strong>Pasarela de pagos Wompi S.A.S.:</strong> Todos los pagos electrónicos (PSE, Nequi, Daviplata, Botón/QR Bancolombia y tarjetas débito o crédito) son procesados exclusivamente por <strong>Wompi S.A.S.</strong> bajo cifrado bancario. LegalProp AI y RTK Solutions <strong>nunca capturan, visualizan ni almacenan</strong> números de tarjeta, códigos CVV ni credenciales bancarias. El comprobante de pago es emitido por Wompi al correo registrado.
+                </li>
+                <li>
+                  <strong>Activación inmediata y soporte:</strong> El Plan Pro se activa automáticamente en cuanto Wompi confirma el estado <code>APPROVED</code>. En caso de demora de confirmación bancaria (PSE o Nequi) o inconveniente técnico, el titular puede escribir a <strong>robotiktronikx@gmail.com</strong> adjuntando la referencia de pago para atención prioritaria en un plazo máximo de 24 horas hábiles.
+                </li>
+                <li>
+                  <strong>Derecho de retracto (Art. 47, Ley 1480 de 2011):</strong> Conforme al Estatuto del Consumidor de Colombia, el usuario cuenta con cinco (5) días hábiles siguientes a la transacción para ejercer el derecho de retracto escribiendo a <strong>robotiktronikx@gmail.com</strong>, siempre que la prestación del servicio digital <strong>no haya comenzado a ejecutarse</strong>. De conformidad con el numeral 1 del artículo 47 de la Ley 1480 de 2011, al iniciar el pago en el checkout el usuario autoriza expresamente la <strong>activación inmediata</strong> de los beneficios digitales de LegalProp Pro; una vez consumidas consultas Pro, descargas de borradores o cargas de documentos superiores al Plan Gratis, el servicio se entiende ejecutado con su acuerdo. En caso de proceder un reembolso aprobado, este se efectuará dentro de los quince (15) días calendario siguientes por el mismo medio de pago o transferencia bancaria acordada.
+                </li>
+                <li>
+                  <strong>Reversión del pago (Art. 51 Ley 1480 de 2011 y Decreto 587 de 2016):</strong> Cuando el pago se realice mediante tarjeta de crédito, débito o cualquier instrumento electrónico y el consumidor haya sido objeto de fraude, operación no solicitada, cobro duplicado o no recepción del servicio contratado, podrá solicitar la reversión dentro de los cinco (5) días hábiles siguientes a tener noticia de la situación, presentando reclamación a <strong>robotiktronikx@gmail.com</strong> y notificando al emisor de su instrumento de pago conforme al Decreto 587 de 2016.
+                </li>
+                <li>
+                  <strong>Precios y cambios comerciales:</strong> RTK Solutions podrá ajustar el precio, los límites o los motores de IA incluidos en futuros periodos avisando con antelación en la plataforma; ningún cambio afectará retroactivamente un periodo de 30 días ya pagado y vigente.
+                </li>
+              </ul>
+            </div>
+          </section>
+
           <section className="space-y-2">
             <h3 className="text-base font-bold text-slate-950 font-display">
-              5. Uso Aceptable, Modificaciones y Legislación Aplicable
+              6. Uso Aceptable, Modificaciones y Legislación Aplicable
             </h3>
             <p>
-              Queda prohibido utilizar la plataforma para fines ilícitos, cargar archivos maliciosos, intentar vulnerar el aislamiento entre cuentas, realizar extracción automatizada masiva (scraping) o suplantar identidades. RTK Solutions podrá actualizar estos términos y políticas en cualquier momento publicando la nueva versión en esta página. Estos términos se rigen por las leyes de la <strong>República de Colombia</strong>.
+              Queda prohibido utilizar la plataforma para fines ilícitos, cargar archivos maliciosos, intentar vulnerar el aislamiento entre cuentas, compartir credenciales de forma comercial o masiva, realizar extracción automatizada (scraping) o suplantar identidades. RTK Solutions podrá suspender cuentas que incumplan estas reglas o abusen de las cuotas de IA, y podrá actualizar estos términos y políticas publicando la nueva versión en esta página. Estos términos se rigen por las leyes de la <strong>República de Colombia</strong> (incluidas la Ley 1581 de 2012, la Ley 1480 de 2011 y el Decreto 587 de 2016).
             </p>
             <p className="text-xs text-slate-500 pt-2">
-              <strong>Vigencia actual:</strong> Versión <code>v1.1-2026</code> — Última actualización: 23 de noviembre de 2026 • RTK Solutions — LegalProp AI.
+              <strong>Vigencia actual:</strong> Versión <code>v1.1-2026</code> — Última actualización: 30 de noviembre de 2026 • RTK Solutions — LegalProp AI.
             </p>
           </section>
         </article>

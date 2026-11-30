@@ -31,12 +31,14 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [showPayments, setShowPayments] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setError(null);
+    setAcceptedTerms(false);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -54,6 +56,10 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     if (!user) {
       onClose();
       onOpenAuth('register');
+      return;
+    }
+    if (!acceptedTerms) {
+      setError('Debes aceptar las condiciones del pago y activación inmediata (Ley 1480 de 2011) antes de continuar a Wompi.');
       return;
     }
     setBusy(true);
@@ -302,7 +308,32 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                 </ul>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-2.5">
+                {user && (
+                  <label className="flex items-start gap-2 text-[10.5px] text-teal-100 leading-snug cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={acceptedTerms}
+                      onChange={(e) => {
+                        setAcceptedTerms(e.target.checked);
+                        if (e.target.checked) setError(null);
+                      }}
+                      className="mt-0.5 rounded border-teal-400 text-teal-600 focus:ring-white shrink-0"
+                    />
+                    <span>
+                      Acepto los{' '}
+                      <a
+                        href="/privacidad#pagos-wompi"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline font-semibold text-white hover:text-teal-200"
+                      >
+                        Términos de Pago y Retracto
+                      </a>{' '}
+                      (pago único por 30 días sin cobro automático y activación inmediata del servicio digital).
+                    </span>
+                  </label>
+                )}
                 <button
                   type="button"
                   disabled={busy}
@@ -323,7 +354,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                 </button>
                 <div className="flex items-center justify-center gap-1.5 text-[10px] text-teal-200">
                   <ShieldCheck className="w-3 h-3" />
-                  <span>PSE • Nequi • Bancolombia • Tarjetas</span>
+                  <span>PSE • Nequi • Daviplata • Bancolombia • Tarjetas</span>
                 </div>
               </div>
             </div>

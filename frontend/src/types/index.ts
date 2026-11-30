@@ -1,6 +1,6 @@
 export type UserRole = 'inquilino' | 'propietario' | 'administrador' | 'master';
 export type RecoveryMethod = 'questions' | 'recovery_code';
-export type AIProvider = 'auto' | 'gemini' | 'grok';
+export type AIProvider = 'auto' | 'gemini' | 'grok' | 'nemotron';
 
 export interface SecurityQuestionItem {
   question: string;
@@ -16,6 +16,9 @@ export interface UserProfile {
   has_recovery_code: boolean;
   privacy_policy_version?: string | null;
   privacy_policy_accepted_at?: string | null;
+  plan?: string;
+  is_pro?: boolean;
+  plan_expires_at?: string | null;
   created_at: string;
   documents_count: number;
   conversations_count: number;
@@ -212,6 +215,10 @@ export interface BackendHealthResponse {
   gemini_model: string;
   xai_api_configured?: boolean;
   xai_model?: string;
+  nvidia_api_configured?: boolean;
+  nvidia_model?: string;
+  wompi_configured?: boolean;
+  wompi_sandbox?: boolean;
   vector_store: {
     collection_name: string;
     total_chunks: number;
@@ -219,4 +226,57 @@ export interface BackendHealthResponse {
     embedding_dimensions?: number;
     status: string;
   };
+}
+
+export interface PlanStatusResponse {
+  tier: 'guest' | 'free' | 'pro';
+  label: string;
+  is_pro: boolean;
+  plan_expires_at?: string | null;
+  days_remaining?: number | null;
+  usage_date: string;
+  queries_today: number;
+  queries_limit: number | null;
+  nemotron_today: number;
+  nemotron_limit: number | null;
+  documents_count: number;
+  documents_limit: number | null;
+  can_upload_documents: boolean;
+  can_export_drafts: boolean;
+  allowed_providers: AIProvider[];
+  pro_plan: {
+    code: string;
+    name: string;
+    price_cop: number;
+    duration_days: number;
+    currency: string;
+    wompi_configured: boolean;
+    wompi_sandbox: boolean;
+  };
+}
+
+export interface WompiCheckoutResponse {
+  transaction_record_id: string;
+  reference: string;
+  amount_in_cents: number;
+  price_cop: number;
+  currency: string;
+  public_key: string;
+  integrity_signature: string;
+  redirect_url: string;
+  checkout_url: string;
+  sandbox: boolean;
+}
+
+export interface PaymentRecord {
+  id: string;
+  reference: string;
+  wompi_transaction_id?: string | null;
+  plan_code: string;
+  amount_cop: number;
+  currency: string;
+  status: string;
+  payment_method_type?: string | null;
+  created_at: string;
+  approved_at?: string | null;
 }

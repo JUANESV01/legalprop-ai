@@ -15,10 +15,10 @@ class GrokService:
     """
 
     FALLBACK_MODELS = [
-        "grok-3-mini",
-        "grok-3-fast",
-        "grok-3",
-        "grok-2-latest",
+        "grok-4.20-0309-non-reasoning",
+        "grok-4.3",
+        "grok-4.5",
+        "grok-4.6",
     ]
 
     def __init__(self) -> None:

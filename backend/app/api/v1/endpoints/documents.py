@@ -37,6 +37,7 @@ from app.models.schemas.document import (
     IngestResult,
 )
 from app.services.gemini_service import gemini_service
+from app.services.plan_service import check_document_upload_allowed
 from app.services.rag_engine import rag_engine
 
 router = APIRouter()
@@ -317,6 +318,8 @@ async def ingest_text_document(
             detail="Se requiere iniciar sesión o contar con una sesión temporal válida (X-Guest-Session) para subir documentos.",
         )
 
+    check_document_upload_allowed(db=db, user=current_user, is_public_master=publish_global)
+
     doc_id = str(uuid.uuid4())[:12]
     owner_scope = "public" if publish_global else resolve_owner_scope(current_user, guest_session_id)
     content_clean = payload.content.strip()
@@ -427,6 +430,8 @@ async def upload_document_file(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Se requiere iniciar sesión o contar con una sesión temporal válida (X-Guest-Session) para subir archivos.",
         )
+
+    check_document_upload_allowed(db=db, user=current_user, is_public_master=publish_global)
 
     max_bytes = settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024
     content_bytes = await _read_upload_bounded(file, max_bytes)

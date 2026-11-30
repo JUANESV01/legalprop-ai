@@ -13,10 +13,11 @@ import {
   ChevronRight,
   SlidersHorizontal,
   Calculator,
+  Crown,
   FolderOpen,
   Shield,
 } from 'lucide-react';
-import { ConversationSummary, UserProfile } from '../types';
+import { ConversationSummary, PlanStatusResponse, UserProfile } from '../types';
 import { AuthTab } from '../features/auth/AuthModal';
 
 interface SidebarProps {
@@ -32,8 +33,10 @@ interface SidebarProps {
   onDeleteConversation: (id: string) => Promise<void>;
   onExportConversationPdf: (id: string) => Promise<void>;
   user: UserProfile | null;
+  planStatus?: PlanStatusResponse | null;
   onOpenAuth: (tab: AuthTab) => void;
   onOpenProfile: () => void;
+  onOpenPricing: () => void;
   onOpenAbout: () => void;
   onOpenDocuments: () => void;
   onOpenIpc: () => void;
@@ -53,8 +56,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onDeleteConversation,
   onExportConversationPdf,
   user,
+  planStatus,
   onOpenAuth,
   onOpenProfile,
+  onOpenPricing,
   onOpenAbout,
   onOpenDocuments,
   onOpenIpc,
@@ -269,6 +274,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span>Panel Master</span>
           </button>
         )}
+
+        <button
+          type="button"
+          onClick={() => {
+            onOpenPricing();
+            onCloseMobile();
+          }}
+          className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors mb-1 ${
+            planStatus?.is_pro
+              ? 'bg-emerald-50 hover:bg-emerald-100/80 text-emerald-950 border-emerald-200'
+              : 'bg-teal-800 hover:bg-teal-900 text-white border-teal-900'
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            <Crown className={`w-3.5 h-3.5 ${planStatus?.is_pro ? 'text-emerald-700' : 'text-amber-300'}`} />
+            <span>{planStatus?.is_pro ? 'LegalProp Pro activo' : 'Subir a Pro'}</span>
+          </span>
+          <span className={`text-[10px] font-bold ${planStatus?.is_pro ? 'text-emerald-700' : 'text-teal-100'}`}>
+            {planStatus?.is_pro
+              ? planStatus.days_remaining != null
+                ? `${planStatus.days_remaining}d`
+                : 'PRO'
+              : '$55.900'}
+          </span>
+        </button>
 
         <button
           type="button"

@@ -194,7 +194,13 @@ def resolve_optional_user_detached(
         user = db.query(User).filter(User.id == payload["sub"], User.is_active == True).first()  # noqa: E712
         if not user or not _token_version_matches(payload, user):
             return None
-        return {"id": user.id, "role": user.role, "email": user.email}
+        return {
+            "id": user.id,
+            "role": user.role,
+            "email": user.email,
+            "plan": user.plan or "free",
+            "plan_expires_at": user.plan_expires_at,
+        }
     finally:
         db.close()
 

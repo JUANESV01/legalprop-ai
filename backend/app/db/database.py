@@ -82,6 +82,8 @@ def _ensure_incremental_columns() -> None:
             "token_version": "INTEGER NOT NULL DEFAULT 1",
             "privacy_policy_accepted_at": "TIMESTAMP",
             "privacy_policy_version": "VARCHAR(20)",
+            "plan": "VARCHAR(20) NOT NULL DEFAULT 'free'",
+            "plan_expires_at": "TIMESTAMP",
         },
         "documents": {
             "extracted_content": "TEXT",

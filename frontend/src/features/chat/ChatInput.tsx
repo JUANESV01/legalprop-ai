@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ArrowUp, Cpu, Globe, Paperclip, Square, X } from 'lucide-react';
-import { AIProvider, DocumentSummary } from '../../types';
+import { ArrowUp, Cpu, Crown, Globe, Lock, Paperclip, Square, X } from 'lucide-react';
+import { AIProvider, DocumentSummary, PlanStatusResponse } from '../../types';
 
 interface ChatInputProps {
   onSendMessage: (query: string, useWebFallback: boolean) => void;
@@ -12,12 +12,15 @@ interface ChatInputProps {
   onToggleDocId?: (docId: string) => void;
   aiProvider: AIProvider;
   onChangeAiProvider: (provider: AIProvider) => void;
+  planStatus?: PlanStatusResponse | null;
+  onOpenPricing?: (reason?: string) => void;
 }
 
 const PROVIDER_OPTIONS: Array<{ id: AIProvider; label: string; title: string }> = [
-  { id: 'auto', label: 'Auto', title: 'Selección automática (óptimo + respaldo entre Gemini y Grok)' },
+  { id: 'auto', label: 'Auto', title: 'Selección automática (óptimo + respaldo entre Gemini, Nemotron y Grok)' },
   { id: 'gemini', label: 'Gemini', title: 'Google Gemini Flash + Google Search Grounding' },
-  { id: 'grok', label: 'Grok', title: 'xAI Grok (con respaldo automático si no hay créditos)' },
+  { id: 'nemotron', label: 'Nemotron', title: 'NVIDIA Nemotron (2 consultas/día en Gratis · ilimitado en Pro)' },
+  { id: 'grok', label: 'Grok', title: 'xAI Grok (incluido en LegalProp Pro)' },
 ];
 
 export const ChatInput: React.FC<ChatInputProps> = ({
@@ -30,6 +33,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   onToggleDocId,
   aiProvider,
   onChangeAiProvider,
+  planStatus,
+  onOpenPricing,
 }) => {
   const [input, setInput] = useState('');
   // Web en modo automático por defecto para TTFT < 1s; se activa sola ante IPC/DANE/sentencias
@@ -125,7 +130,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 <span>{useWeb ? 'Web forzada' : 'Web auto'}</span>
               </button>
 
-              {/* Selector de motor de IA: Automático / Gemini / Grok */}
+              {/* Selector de motor de IA: Automático / Gemini / Nemotron / Grok */}
               <div
                 className="inline-flex items-center rounded-xl bg-cream-100/90 border border-cream-200 p-0.5"
                 role="group"
@@ -136,24 +141,61 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 </span>
                 {PROVIDER_OPTIONS.map((opt) => {
                   const active = aiProvider === opt.id;
+                  const allowed = !planStatus || planStatus.allowed_providers.includes(opt.id);
+                  const nemotronRemaining =
+                    opt.id === 'nemotron' && planStatus && planStatus.nemotron_limit !== null
+                      ? Math.max(0, planStatus.nemotron_limit - planStatus.nemotron_today)
+                      : null;
                   return (
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => onChangeAiProvider(opt.id)}
+                      onClick={() => {
+                        if (!allowed) {
+                          onOpenPricing?.(
+                            opt.id === 'grok'
+                              ? 'Grok AI (xAI) está incluido en LegalProp Pro ($55.900 COP / 30 días).'
+                              : 'Crea una cuenta gratis para probar NVIDIA Nemotron (2/día) o activa LegalProp Pro.'
+                          );
+                          return;
+                        }
+                        onChangeAiProvider(opt.id);
+                      }}
                       aria-pressed={active}
                       title={opt.title}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-medium transition-colors ${
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium transition-colors ${
                         active
                           ? 'bg-teal-700 text-white shadow-soft'
-                          : 'text-slate-700 hover:text-slate-950'
+                          : allowed
+                          ? 'text-slate-700 hover:text-slate-950'
+                          : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      {opt.label}
+                      {!allowed && <Lock className="w-2.5 h-2.5 opacity-75" />}
+                      <span>{opt.label}</span>
+                      {nemotronRemaining !== null && (
+                        <span className={`text-[9px] font-bold ${active ? 'text-teal-100' : 'text-teal-700'}`}>
+                          {nemotronRemaining}/{planStatus?.nemotron_limit}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
               </div>
+
+              {planStatus && planStatus.queries_limit !== null && (
+                <button
+                  type="button"
+                  onClick={() => onOpenPricing?.()}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-950 text-[10px] font-semibold transition-colors"
+                  title="Ver límites y activar LegalProp Pro"
+                >
+                  <Crown className="w-3 h-3 text-amber-700" />
+                  <span>
+                    {Math.max(0, planStatus.queries_limit - planStatus.queries_today)}/{planStatus.queries_limit} hoy
+                  </span>
+                </button>
+              )}
             </div>
 
             {isLoading && onStopStreaming ? (

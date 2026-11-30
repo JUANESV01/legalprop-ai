@@ -616,6 +616,207 @@ class LegalPropRequirementsTestSuite(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(r_me_c.status_code, 200)
                 self.assertEqual(r_me_c.json()["role"], "propietario")
 
+    async def test_11_wompi_billing_quotas_and_nemotron(self):
+        import hashlib
+        from fastapi import HTTPException
+        from app.core.config import settings
+        from app.db.database import SessionLocal
+        from app.models.db_models import DocumentRecord, User
+        from app.services.nemotron_service import _strip_think_blocks
+        from app.services.plan_service import (
+            check_and_consume_chat_quota,
+            check_document_upload_allowed,
+            check_draft_export_allowed,
+            get_plan_status,
+        )
+        from app.services.wompi_service import build_integrity_signature
+
+        # 1. Nemotron: limpieza de bloques <think> y enrutamiento Multi-IA
+        self.assertEqual(_strip_think_blocks("<think>razonando...</think>\nRespuesta legal."), "Respuesta legal.")
+
+        async def _mock_nemotron_ok(*args, **kwargs):
+            yield {"type": "provider_info", "provider": "nemotron", "model": "nvidia/llama-3.3-nemotron-super-49b-v1"}
+            yield {"type": "token", "text": "Respuesta desde NVIDIA Nemotron."}
+
+        with patch("app.services.ai_orchestrator.settings.NVIDIA_API_KEY", "nvapi-FakeKey1234567890"), \
+             patch("app.services.nemotron_service.nemotron_service.astream_response", side_effect=_mock_nemotron_ok):
+            evts = []
+            async for ev in ai_orchestrator.astream_response(prompt="Prueba Nemotron", ai_provider="nemotron"):
+                evts.append(ev)
+        self.assertTrue(any(e.get("type") == "provider_info" and e.get("provider") == "nemotron" for e in evts))
+        self.assertTrue(any(e.get("type") == "token" and "Nemotron" in e.get("text", "") for e in evts))
+
+        # 2. Límites de Invitado: 5 consultas/día, sin archivos, sin borradores, sin Grok/Nemotron
+        db = SessionLocal()
+        try:
+            guest_ip = "guest_quota_ip_001"
+            for _ in range(5):
+                check_and_consume_chat_quota(db, None, guest_ip, "gemini", enforce_in_test=True)
+            with self.assertRaises(HTTPException) as ctx_g:
+                check_and_consume_chat_quota(db, None, guest_ip, "gemini", enforce_in_test=True)
+            self.assertEqual(ctx_g.exception.status_code, 402)
+
+            with self.assertRaises(HTTPException) as ctx_gn:
+                check_and_consume_chat_quota(db, None, "guest_quota_ip_002", "nemotron", enforce_in_test=True)
+            self.assertEqual(ctx_gn.exception.status_code, 403)
+
+            with self.assertRaises(HTTPException) as ctx_gu:
+                check_document_upload_allowed(db, None, is_public_master=False, enforce_in_test=True)
+            self.assertEqual(ctx_gu.exception.status_code, 403)
+
+            with self.assertRaises(HTTPException) as ctx_gd:
+                check_draft_export_allowed(None, enforce_in_test=True)
+            self.assertEqual(ctx_gd.exception.status_code, 402)
+        finally:
+            db.close()
+
+        # 3. Registrar usuario Gratis y validar: 15 consultas/día, 2 Nemotron/día, 4 documentos, Grok bloqueado
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            r_reg = await client.post(
+                "/api/v1/auth/register",
+                json={
+                    "full_name": "Laura Pro Wompi",
+                    "email": "laura.wompi@example.com",
+                    "password": "PasswordSegura2026!",
+                    "role": "propietario",
+                    "security_questions": [
+                        {"question": "¿Nombre de tu primera mascota?", "answer": "luna"},
+                        {"question": "¿Ciudad donde naciste?", "answer": "bogota"},
+                        {"question": "¿Nombre de tu colegio?", "answer": "nacional"},
+                    ],
+                    "accepted_privacy_policy": True,
+                },
+            )
+            self.assertEqual(r_reg.status_code, 201, r_reg.text)
+            token = r_reg.json()["access_token"]
+            user_id = r_reg.json()["user"]["id"]
+            headers = {"Authorization": f"Bearer {token}"}
+
+            db = SessionLocal()
+            try:
+                user_obj = db.query(User).filter(User.id == user_id).first()
+                # Grok bloqueado en Gratis
+                with self.assertRaises(HTTPException) as ctx_grok:
+                    check_and_consume_chat_quota(db, user_obj, None, "grok", enforce_in_test=True)
+                self.assertEqual(ctx_grok.exception.status_code, 402)
+
+                # Nemotron: 2 consultas permitidas, 3ra bloqueada (402)
+                check_and_consume_chat_quota(db, user_obj, None, "nemotron", enforce_in_test=True)
+                check_and_consume_chat_quota(db, user_obj, None, "nemotron", enforce_in_test=True)
+                with self.assertRaises(HTTPException) as ctx_nem3:
+                    check_and_consume_chat_quota(db, user_obj, None, "nemotron", enforce_in_test=True)
+                self.assertEqual(ctx_nem3.exception.status_code, 402)
+
+                # Completar las 13 consultas restantes de Gemini (total = 15/día), la 16ta bloqueada
+                for _ in range(13):
+                    check_and_consume_chat_quota(db, user_obj, None, "gemini", enforce_in_test=True)
+                with self.assertRaises(HTTPException) as ctx_q16:
+                    check_and_consume_chat_quota(db, user_obj, None, "gemini", enforce_in_test=True)
+                self.assertEqual(ctx_q16.exception.status_code, 402)
+
+                # Documentos en Gratis: 4 permitidos, 5to bloqueado
+                for i in range(4):
+                    db.add(
+                        DocumentRecord(
+                            id=f"free_doc_{i}_{user_id[:6]}",
+                            owner_id=user_id,
+                            title=f"Doc {i}",
+                            filename=f"doc_{i}.txt",
+                            file_type="txt",
+                            category="contrato",
+                            is_public=False,
+                        )
+                    )
+                db.commit()
+                with self.assertRaises(HTTPException) as ctx_doc5:
+                    check_document_upload_allowed(db, user_obj, enforce_in_test=True)
+                self.assertEqual(ctx_doc5.exception.status_code, 402)
+
+                # Borradores bloqueados en Gratis
+                with self.assertRaises(HTTPException) as ctx_dr:
+                    check_draft_export_allowed(user_obj, enforce_in_test=True)
+                self.assertEqual(ctx_dr.exception.status_code, 402)
+            finally:
+                db.close()
+
+            # 4. Checkout Wompi ($55.900 COP) + Webhook firmado SHA-256 + idempotencia
+            with patch.object(settings, "WOMPI_PUBLIC_KEY", "pub_test_LegalPropTestKey123456"), \
+                 patch.object(settings, "WOMPI_INTEGRITY_SECRET", "test_integrity_secret_2026"), \
+                 patch.object(settings, "WOMPI_EVENTS_SECRET", "test_events_secret_2026"):
+                r_chk = await client.post("/api/v1/billing/checkout", headers=headers, json={})
+                self.assertEqual(r_chk.status_code, 200, r_chk.text)
+                chk = r_chk.json()
+                self.assertEqual(chk["amount_in_cents"], 5590000)
+                self.assertEqual(chk["currency"], "COP")
+                self.assertEqual(
+                    chk["integrity_signature"],
+                    build_integrity_signature(chk["reference"], 5590000, "COP", "test_integrity_secret_2026"),
+                )
+                self.assertIn("checkout.wompi.co/p/", chk["checkout_url"])
+
+                # Webhook con firma inválida -> 401
+                bad_event = {
+                    "event": "transaction.updated",
+                    "timestamp": 1796000000,
+                    "data": {
+                        "transaction": {
+                            "id": "wtx_001",
+                            "reference": chk["reference"],
+                            "status": "APPROVED",
+                            "amount_in_cents": 5590000,
+                            "currency": "COP",
+                            "payment_method_type": "PSE",
+                        }
+                    },
+                    "signature": {
+                        "properties": ["transaction.id", "transaction.status", "transaction.amount_in_cents"],
+                        "checksum": "firma_falsa_123",
+                    },
+                }
+                r_bad_wh = await client.post("/api/v1/billing/wompi/webhook", json=bad_event)
+                self.assertEqual(r_bad_wh.status_code, 401)
+
+                # Webhook válido firmado SHA-256 -> activa Pro +30 días
+                raw_sig = f"wtx_001APPROVED55900001796000000test_events_secret_2026"
+                valid_checksum = hashlib.sha256(raw_sig.encode("utf-8")).hexdigest()
+                good_event = dict(bad_event)
+                good_event["signature"] = {
+                    "properties": ["transaction.id", "transaction.status", "transaction.amount_in_cents"],
+                    "checksum": valid_checksum,
+                }
+                r_ok_wh = await client.post("/api/v1/billing/wompi/webhook", json=good_event)
+                self.assertEqual(r_ok_wh.status_code, 200, r_ok_wh.text)
+                self.assertTrue(r_ok_wh.json()["activated_pro"])
+
+                # Reenvío duplicado del mismo webhook -> idempotente (activated_pro=False, no duplica días)
+                r_dup_wh = await client.post("/api/v1/billing/wompi/webhook", json=good_event)
+                self.assertEqual(r_dup_wh.status_code, 200)
+                self.assertFalse(r_dup_wh.json()["activated_pro"])
+
+                # Consultar /billing/plan: ahora es Pro con todo desbloqueado
+                r_plan = await client.get("/api/v1/billing/plan", headers=headers)
+                self.assertEqual(r_plan.status_code, 200)
+                plan_data = r_plan.json()
+                self.assertTrue(plan_data["is_pro"])
+                self.assertEqual(plan_data["documents_limit"], 50)
+                self.assertTrue(plan_data["can_export_drafts"])
+                self.assertEqual(set(plan_data["allowed_providers"]), {"auto", "gemini", "grok", "nemotron"})
+                self.assertIsNone(plan_data["queries_limit"])
+
+                # Verificar que en Pro ahora sí pasan Grok, Nemotron, 5to documento y borradores
+                db = SessionLocal()
+                try:
+                    pro_user = db.query(User).filter(User.id == user_id).first()
+                    check_and_consume_chat_quota(db, pro_user, None, "grok", enforce_in_test=True)
+                    check_and_consume_chat_quota(db, pro_user, None, "nemotron", enforce_in_test=True)
+                    check_document_upload_allowed(db, pro_user, enforce_in_test=True)
+                    check_draft_export_allowed(pro_user, enforce_in_test=True)
+                    st = get_plan_status(db, pro_user, None)
+                    self.assertTrue(st["is_pro"])
+                finally:
+                    db.close()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

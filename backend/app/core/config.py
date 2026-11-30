@@ -25,8 +25,22 @@ class Settings(BaseSettings):
 
     # Grok AI (xAI API — OpenAI-compatible)
     XAI_API_KEY: str = ""
-    XAI_MODEL: str = "grok-3-mini"
+    XAI_MODEL: str = "grok-4.20-0309-non-reasoning"
     XAI_BASE_URL: str = "https://api.x.ai/v1"
+
+    # NVIDIA Nemotron API (NVIDIA NIM — OpenAI-compatible en build.nvidia.com)
+    NVIDIA_API_KEY: str = ""
+    NVIDIA_MODEL: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    NVIDIA_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
+
+    # Pasarela de Pagos Wompi Colombia (PSE, Nequi, Bancolombia, Tarjetas)
+    WOMPI_PUBLIC_KEY: str = ""
+    WOMPI_PRIVATE_KEY: str = ""
+    WOMPI_INTEGRITY_SECRET: str = ""
+    WOMPI_EVENTS_SECRET: str = ""
+    WOMPI_REDIRECT_URL: str = "https://legalprop.site/chat/new"
+    PRO_PLAN_PRICE_COP: int = 55900
+    PRO_PLAN_DURATION_DAYS: int = 30
 
     # Autenticación JWT y Seguridad (RF10 / RNF09)
     JWT_SECRET_KEY: str = "legalprop-ai-jwt-secret-key-change-in-production-2026"
@@ -94,6 +108,25 @@ class Settings(BaseSettings):
     def is_xai_configured(self) -> bool:
         key = (self.XAI_API_KEY or "").strip()
         return bool(key) and not key.startswith("tu_") and len(key) > 12
+
+    @property
+    def is_nvidia_configured(self) -> bool:
+        key = (self.NVIDIA_API_KEY or "").strip()
+        return bool(key) and not key.startswith("tu_") and len(key) > 12
+
+    @property
+    def is_wompi_configured(self) -> bool:
+        pub = (self.WOMPI_PUBLIC_KEY or "").strip()
+        integrity = (self.WOMPI_INTEGRITY_SECRET or "").strip()
+        return bool(pub) and bool(integrity) and (pub.startswith("pub_test_") or pub.startswith("pub_prod_"))
+
+    @property
+    def wompi_is_sandbox(self) -> bool:
+        return not (self.WOMPI_PUBLIC_KEY or "").strip().startswith("pub_prod_")
+
+    @property
+    def wompi_api_base_url(self) -> str:
+        return "https://sandbox.wompi.co/v1" if self.wompi_is_sandbox else "https://production.wompi.co/v1"
 
     model_config = SettingsConfigDict(
         env_file=".env",

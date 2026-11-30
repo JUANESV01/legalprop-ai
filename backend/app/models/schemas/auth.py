@@ -42,6 +42,9 @@ class UserProfile(BaseModel):
     has_recovery_code: bool = True
     privacy_policy_version: Optional[str] = None
     privacy_policy_accepted_at: Optional[datetime] = None
+    plan: str = "free"
+    is_pro: bool = False
+    plan_expires_at: Optional[datetime] = None
     created_at: datetime
     documents_count: int = 0
     conversations_count: int = 0

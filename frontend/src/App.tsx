@@ -11,6 +11,7 @@ import { AboutModal } from './components/AboutModal';
 import { AccountProfileModal, AuthTab } from './features/auth/AuthModal';
 import { IpcCalculatorModal } from './features/tools/IpcCalculatorModal';
 import { MasterPanelModal } from './features/admin/MasterPanelModal';
+import { PricingModal } from './features/billing/PricingModal';
 import { HomePage } from './pages/HomePage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { WelcomeOnboardingPage } from './pages/WelcomeOnboardingPage';
@@ -24,6 +25,7 @@ import {
   ConversationSummary,
   DocumentSummary,
   DocumentUploadResponse,
+  PlanStatusResponse,
 } from './types';
 import { apiService, getStoredToken, setOnUnauthorized } from './services/api';
 import { AlertCircle, X, Layers } from 'lucide-react';
@@ -50,6 +52,9 @@ export const App: React.FC = () => {
   const [isIpcModalOpen, setIsIpcModalOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isMasterPanelOpen, setIsMasterPanelOpen] = useState(false);
+  const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
+  const [pricingReason, setPricingReason] = useState<string | null>(null);
+  const [planStatus, setPlanStatus] = useState<PlanStatusResponse | null>(null);
 
   // Estado de cuenta, historial y documentos
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -63,7 +68,7 @@ export const App: React.FC = () => {
   const [appBanner, setAppBanner] = useState<{ type: 'error' | 'info'; text: string } | null>(null);
   const [aiProvider, setAiProvider] = useState<AIProvider>(() => {
     const saved = typeof window !== 'undefined' ? localStorage.getItem('legalprop_ai_provider') : null;
-    return saved === 'gemini' || saved === 'grok' || saved === 'auto' ? saved : 'auto';
+    return saved === 'gemini' || saved === 'grok' || saved === 'nemotron' || saved === 'auto' ? saved : 'auto';
   });
 
   const handleChangeAiProvider = (provider: AIProvider) => {
@@ -91,6 +96,14 @@ export const App: React.FC = () => {
       setHealth(await apiService.checkHealth());
     } catch {
       /* backend iniciando */
+    }
+  }, []);
+
+  const fetchPlanStatus = useCallback(async () => {
+    try {
+      setPlanStatus(await apiService.getPlanStatus());
+    } catch {
+      /* silencioso */
     }
   }, []);
 
@@ -154,9 +167,48 @@ export const App: React.FC = () => {
     refreshProfile();
     fetchDocuments();
     fetchConversations();
+    fetchPlanStatus();
     const interval = setInterval(fetchHealth, 25000);
     return () => clearInterval(interval);
-  }, [fetchHealth, refreshProfile, fetchDocuments, fetchConversations]);
+  }, [fetchHealth, refreshProfile, fetchDocuments, fetchConversations, fetchPlanStatus]);
+
+  // Verificar retorno automático desde Wompi Checkout (?id=<wompi_tx_id>)
+  useEffect(() => {
+    if (!authReady || !user || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const wompiTxId = params.get('id');
+    if (!wompiTxId) return;
+
+    (async () => {
+      try {
+        const res = await apiService.verifyWompiTransaction(wompiTxId);
+        setPlanStatus(res.plan);
+        await refreshProfile();
+        if (res.activated_pro) {
+          setAppBanner({
+            type: 'info',
+            text: `¡Pago aprobado (${res.payment_method_type || 'Wompi'})! Tu plan LegalProp Pro quedó activo por 30 días.`,
+          });
+        } else {
+          setAppBanner({
+            type: 'info',
+            text: `Estado de tu transacción Wompi (${res.reference}): ${res.status}.`,
+          });
+        }
+      } catch (e: any) {
+        setAppBanner({
+          type: 'error',
+          text: e?.message || 'No se pudo verificar el estado de tu pago en Wompi.',
+        });
+      } finally {
+        params.delete('id');
+        params.delete('env');
+        const nextQuery = params.toString();
+        const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}`;
+        window.history.replaceState(null, '', nextUrl);
+      }
+    })();
+  }, [authReady, user, refreshProfile]);
 
   // Actualizar título de la pestaña según la ruta y conversación activa
   useEffect(() => {
@@ -287,6 +339,7 @@ export const App: React.FC = () => {
     fetchDocuments();
     fetchConversations();
     refreshProfile();
+    fetchPlanStatus();
   };
 
   const handleLogout = () => {
@@ -300,6 +353,7 @@ export const App: React.FC = () => {
     setAppBanner(null);
     fetchDocuments();
     fetchConversations();
+    fetchPlanStatus();
     navigate('/chat/new', { replace: true });
   };
 
@@ -380,17 +434,32 @@ export const App: React.FC = () => {
     });
   };
 
+  const handleOpenPricing = (reason?: string) => {
+    setPricingReason(reason || null);
+    setIsPricingModalOpen(true);
+    fetchPlanStatus();
+  };
+
   const handleExportDraft = async (
     title: string,
     content: string,
     format: 'docx' | 'pdf' | 'txt'
   ) => {
-    await apiService.downloadDraftDocument({
-      title,
-      content,
-      format,
-      user_name: user?.full_name || null,
-    });
+    try {
+      await apiService.downloadDraftDocument({
+        title,
+        content,
+        format,
+        user_name: user?.full_name || null,
+      });
+    } catch (err: any) {
+      const msg = err?.message || 'No se pudo descargar el borrador.';
+      if (/LegalProp Pro|Plan Gratis|55\.900/i.test(msg)) {
+        handleOpenPricing(msg);
+      } else {
+        setAppBanner({ type: 'error', text: msg });
+      }
+    }
   };
 
   const handleSendMessage = async (query: string, useWebFallback: boolean) => {
@@ -546,6 +615,7 @@ export const App: React.FC = () => {
       if (!controller.signal.aborted) {
         fetchConversations();
         refreshProfile();
+        fetchPlanStatus();
       }
     } catch (err: any) {
       const isAbort = controller.signal.aborted || err?.name === 'AbortError';
@@ -564,12 +634,16 @@ export const App: React.FC = () => {
           )
         );
       } else {
+        const errMsg = err?.message || 'verifica el servidor';
+        if (/Alcanzaste|LegalProp Pro|límite|Nemotron|Grok/i.test(errMsg)) {
+          handleOpenPricing(errMsg);
+        }
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantTempId
               ? {
                   ...m,
-                  content: `No se pudo conectar con el servicio: ${err.message || 'verifica el servidor'}`,
+                  content: errMsg,
                   isStreaming: false,
                 }
               : m
@@ -671,8 +745,10 @@ export const App: React.FC = () => {
           onDeleteConversation={handleDeleteConversation}
           onExportConversationPdf={(id) => apiService.downloadConversationPdf(id)}
           user={user}
+          planStatus={planStatus}
           onOpenAuth={handleOpenAuthRoute}
           onOpenProfile={() => setIsProfileModalOpen(true)}
+          onOpenPricing={() => handleOpenPricing()}
           onOpenAbout={() => setIsAboutModalOpen(true)}
           onOpenDocuments={() => {
             setDocModalDefaultPublic(false);
@@ -728,6 +804,8 @@ export const App: React.FC = () => {
             onToggleDocId={handleToggleDocId}
             aiProvider={aiProvider}
             onChangeAiProvider={handleChangeAiProvider}
+            planStatus={planStatus}
+            onOpenPricing={handleOpenPricing}
           />
         </main>
       </div>
@@ -809,6 +887,18 @@ export const App: React.FC = () => {
         isOpen={isIpcModalOpen}
         onClose={() => setIsIpcModalOpen(false)}
         onAskInChat={(prompt) => handleSendMessage(prompt, true)}
+      />
+
+      <PricingModal
+        isOpen={isPricingModalOpen}
+        onClose={() => {
+          setIsPricingModalOpen(false);
+          setPricingReason(null);
+        }}
+        user={user}
+        planStatus={planStatus}
+        reasonNotice={pricingReason}
+        onOpenAuth={(tab) => handleOpenAuthRoute(tab)}
       />
 
       <AboutModal isOpen={isAboutModalOpen} onClose={() => setIsAboutModalOpen(false)} />

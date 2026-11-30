@@ -46,6 +46,10 @@ class User(Base):
     privacy_policy_accepted_at = Column(DateTime, nullable=True)
     privacy_policy_version = Column(String(20), nullable=True)
 
+    # Suscripción y plan comercial (free | pro — Wompi Colombia)
+    plan = Column(String(20), default="free", nullable=False)
+    plan_expires_at = Column(DateTime, nullable=True)
+
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
@@ -137,3 +141,36 @@ class AuditLog(Base):
     ip_hash = Column(String(32), nullable=True)  # SHA-256 truncado de IP (sin almacenar PII cruda)
     details = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class UsageDaily(Base):
+    """Control persistente de cuotas diarias por usuario o invitado (Plan Invitado / Gratis / Pro)."""
+
+    __tablename__ = "usage_daily"
+
+    id = Column(String(36), primary_key=True, default=_gen_uuid)
+    subject_key = Column(String(80), nullable=False, index=True)  # 'user:<id>' o 'guest:<ip_hash>'
+    usage_date = Column(String(10), nullable=False, index=True)  # 'YYYY-MM-DD' (hora Colombia UTC-5)
+    queries_count = Column(Integer, default=0, nullable=False)
+    nemotron_queries_count = Column(Integer, default=0, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class PaymentTransaction(Base):
+    """Registro auditable e idempotente de pagos Wompi Colombia (Plan Pro $55.900 COP / 30 días)."""
+
+    __tablename__ = "payment_transactions"
+
+    id = Column(String(36), primary_key=True, default=_gen_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    reference = Column(String(80), unique=True, index=True, nullable=False)
+    wompi_transaction_id = Column(String(80), nullable=True, index=True)
+    plan_code = Column(String(40), nullable=False, default="pro_monthly")
+    amount_in_cents = Column(Integer, nullable=False)
+    currency = Column(String(10), nullable=False, default="COP")
+    status = Column(String(30), nullable=False, default="PENDING")  # PENDING | APPROVED | DECLINED | VOIDED | ERROR
+    payment_method_type = Column(String(40), nullable=True)  # PSE | NEQUI | CARD | BANCOLOMBIA_TRANSFER
+    raw_event_json = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    approved_at = Column(DateTime, nullable=True)

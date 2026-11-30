@@ -4,29 +4,34 @@ from typing import Any, AsyncGenerator, Dict, List, Literal, Optional, Tuple
 from app.core.config import settings
 from app.services.gemini_service import SYSTEM_LEGAL_PROMPT, gemini_service
 from app.services.grok_service import grok_service
+from app.services.nemotron_service import nemotron_service
 
 logger = logging.getLogger(__name__)
 
-AIProviderChoice = Literal["auto", "gemini", "grok"]
+AIProviderChoice = Literal["auto", "gemini", "grok", "nemotron"]
 
 
 class AIOrchestrator:
     """
-    Orquestador multi-proveedor de IA para LegalProp AI (Google Gemini + Grok AI / xAI).
+    Orquestador multi-proveedor de IA para LegalProp AI
+    (Google Gemini + Grok AI / xAI + NVIDIA Nemotron).
 
     Modos seleccionables por el usuario:
-    - `auto`: selecciona el proveedor óptimo disponible (prioriza Gemini 3.5 Flash por soporte
-      nativo de Google Search Grounding + baja latencia, y realiza failover automático a Grok AI
-      ante saturación o error).
-    - `gemini`: ejecuta directamente Google Gemini (con respaldo a Grok si falla y está activo).
-    - `grok`: ejecuta directamente Grok AI de xAI (con respaldo transparente a Gemini si la cuenta
-      xAI no tiene créditos o presenta intermitencia).
+    - `auto`: prioriza Gemini 3.5 Flash (Google Search Grounding + baja latencia) y aplica
+      failover automático hacia NVIDIA Nemotron y Grok AI ante saturación o error.
+    - `gemini`: ejecuta Google Gemini (respaldo a Nemotron/Grok si falla).
+    - `grok`: ejecuta Grok AI de xAI (respaldo transparente a Gemini/Nemotron si falla).
+    - `nemotron`: ejecuta NVIDIA Nemotron NIM (respaldo transparente a Gemini/Grok si falla).
     """
 
     def get_available_providers(self) -> Dict[str, Any]:
         return {
             "auto": {
-                "enabled": settings.is_gemini_configured or settings.is_xai_configured,
+                "enabled": (
+                    settings.is_gemini_configured
+                    or settings.is_nvidia_configured
+                    or settings.is_xai_configured
+                ),
                 "label": "Automático",
                 "description": "Elige el motor óptimo y aplica respaldo automático",
             },
@@ -42,6 +47,12 @@ class AIOrchestrator:
                 "label": "Grok AI",
                 "description": "xAI Grok para razonamiento y revisión contractual",
             },
+            "nemotron": {
+                "enabled": settings.is_nvidia_configured,
+                "model": settings.NVIDIA_MODEL,
+                "label": "Nemotron",
+                "description": "NVIDIA Nemotron (NIM) de alto razonamiento jurídico",
+            },
         }
 
     def _resolve_provider_order(
@@ -52,31 +63,24 @@ class AIOrchestrator:
         choice = (requested or "auto").lower()
         has_gemini = settings.is_gemini_configured
         has_grok = settings.is_xai_configured
+        has_nvidia = settings.is_nvidia_configured
+
+        def _append_available(preferred: List[str]) -> List[str]:
+            flags = {"gemini": has_gemini, "grok": has_grok, "nemotron": has_nvidia}
+            order = [p for p in preferred if flags.get(p)]
+            return order or ["gemini"]
 
         if choice == "grok":
-            order = []
-            if has_grok:
-                order.append("grok")
-            if has_gemini:
-                order.append("gemini")
-            return order or ["gemini"]
-
+            return _append_available(["grok", "gemini", "nemotron"])
+        if choice == "nemotron":
+            return _append_available(["nemotron", "gemini", "grok"])
         if choice == "gemini":
-            order = []
-            if has_gemini:
-                order.append("gemini")
-            if has_grok:
-                order.append("grok")
-            return order or ["gemini"]
+            return _append_available(["gemini", "nemotron", "grok"])
 
-        # Modo automático ("auto"):
-        # - Si se requiere Google Search Grounding o Gemini está disponible, Gemini va primero
-        #   con failover inmediato a Grok; si solo Grok está configurado, usa Grok.
-        if has_gemini and has_grok:
-            return ["gemini", "grok"] if enable_google_search else ["gemini", "grok"]
-        if has_grok:
-            return ["grok"]
-        return ["gemini"]
+        # Modo automático ("auto"): Gemini primero (soporta Google Search Grounding), failover a Nemotron y Grok
+        if enable_google_search:
+            return _append_available(["gemini", "nemotron", "grok"])
+        return _append_available(["gemini", "nemotron", "grok"])
 
     async def generate_response_with_sources(
         self,
@@ -89,7 +93,7 @@ class AIOrchestrator:
         has_user_docs: bool = False,
         ai_provider: AIProviderChoice = "auto",
     ) -> Tuple[str, List[Dict[str, str]], Dict[str, Any]]:
-        """Genera respuesta síncrona/async con conmutación automática entre Gemini y Grok."""
+        """Genera respuesta con conmutación automática entre Gemini, Grok y NVIDIA Nemotron."""
         order = self._resolve_provider_order(ai_provider, enable_google_search)
         system_inst = gemini_service._build_system_instruction(SYSTEM_LEGAL_PROMPT, user_role)
         last_error: Optional[Exception] = None
@@ -109,6 +113,23 @@ class AIOrchestrator:
                     return text, [], {
                         "provider_requested": ai_provider,
                         "provider_used": "grok",
+                        "model_used": model,
+                        "fallback_used": idx > 0,
+                        "fallback_reason": fallback_reason,
+                    }
+
+                if provider == "nemotron":
+                    text, model = await nemotron_service.generate_response(
+                        prompt=prompt,
+                        system_instruction=system_inst,
+                        context=context,
+                        temperature=temperature,
+                        history=history,
+                        has_user_docs=has_user_docs,
+                    )
+                    return text, [], {
+                        "provider_requested": ai_provider,
+                        "provider_used": "nemotron",
                         "model_used": model,
                         "fallback_used": idx > 0,
                         "fallback_reason": fallback_reason,
@@ -152,7 +173,7 @@ class AIOrchestrator:
         has_user_docs: bool = False,
         ai_provider: AIProviderChoice = "auto",
     ) -> AsyncGenerator[Dict[str, Any], None]:
-        """Streaming SSE asíncrono unificado con soporte para Automático / Gemini / Grok y failover."""
+        """Streaming SSE asíncrono unificado con soporte para Automático / Gemini / Grok / Nemotron y failover."""
         order = self._resolve_provider_order(ai_provider, enable_google_search)
         system_inst = gemini_service._build_system_instruction(SYSTEM_LEGAL_PROMPT, user_role)
         last_error: Optional[Exception] = None
@@ -163,6 +184,15 @@ class AIOrchestrator:
             try:
                 if provider == "grok":
                     stream = grok_service.astream_response(
+                        prompt=prompt,
+                        system_instruction=system_inst,
+                        context=context,
+                        temperature=temperature,
+                        history=history,
+                        has_user_docs=has_user_docs,
+                    )
+                elif provider == "nemotron":
+                    stream = nemotron_service.astream_response(
                         prompt=prompt,
                         system_instruction=system_inst,
                         context=context,
@@ -198,7 +228,6 @@ class AIOrchestrator:
                 fallback_reason = f"{provider} no disponible"
                 logger.warning(f"Orquestador SSE: fallo en '{provider}': {exc}")
                 if emitted_token:
-                    # Ya se enviaron tokens parciales; no mezclar dos respuestas distintas
                     break
 
         raise RuntimeError(f"Error en el streaming de IA: {last_error}")

@@ -299,7 +299,11 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                     : `Motor: ${message.metadata?.model_used || message.metadata.provider_used}`
                 }
               >
-                {message.metadata.provider_used === 'grok' ? 'Grok AI' : 'Gemini'}
+                {message.metadata.provider_used === 'grok'
+                  ? 'Grok AI'
+                  : message.metadata.provider_used === 'nemotron'
+                  ? 'NVIDIA Nemotron'
+                  : 'Gemini'}
                 {message.metadata?.fallback_used ? ' (respaldo)' : ''}
               </span>
             )}

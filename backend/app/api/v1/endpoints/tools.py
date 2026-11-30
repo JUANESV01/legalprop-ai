@@ -16,6 +16,7 @@ from app.services.draft_export_service import (
 )
 from app.services.ipc_service import ipc_service
 from app.services.pdf_service import generate_consultation_pdf
+from app.services.plan_service import check_draft_export_allowed
 
 router = APIRouter()
 
@@ -88,6 +89,7 @@ def export_legal_draft(
 ):
     client_key = f"u:{current_user.id}" if current_user else f"ip:{get_trusted_client_ip(request)}"
     rate_limiter.check(f"tools:draft:{client_key}", limit=15, window_seconds=60)
+    check_draft_export_allowed(current_user)
 
     effective_user = payload.user_name or (current_user.full_name if current_user else None)
 

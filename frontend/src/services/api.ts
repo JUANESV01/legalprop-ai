@@ -14,11 +14,14 @@ import {
   DocumentUploadResponse,
   IPCCalcRequest,
   IPCCalcResponse,
+  PaymentRecord,
+  PlanStatusResponse,
   RecoveryMethod,
   SecurityLogItem,
   SecurityQuestionItem,
   UserProfile,
   UserRole,
+  WompiCheckoutResponse,
 } from '../types';
 
 const API_BASE_URL =
@@ -530,5 +533,44 @@ export const apiService = {
     a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
+  },
+
+  // --- PLANES, CUOTAS Y PAGOS WOMPI COLOMBIA ---
+  async getPlanStatus(): Promise<PlanStatusResponse> {
+    const response = await fetch(`${API_BASE_URL}/billing/plan`, { headers: buildHeaders() });
+    if (!response.ok) throw await parseError(response, 'Error consultando el estado del plan');
+    return response.json();
+  },
+
+  async createWompiCheckout(redirectUrl?: string): Promise<WompiCheckoutResponse> {
+    const response = await fetch(`${API_BASE_URL}/billing/checkout`, {
+      method: 'POST',
+      headers: buildHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ redirect_url: redirectUrl || null }),
+    });
+    if (!response.ok) throw await parseError(response, 'No se pudo iniciar el pago con Wompi');
+    return response.json();
+  },
+
+  async verifyWompiTransaction(transactionId: string): Promise<{
+    status: string;
+    activated_pro: boolean;
+    reference: string;
+    payment_method_type?: string | null;
+    plan: PlanStatusResponse;
+  }> {
+    const response = await fetch(`${API_BASE_URL}/billing/verify-transaction`, {
+      method: 'POST',
+      headers: buildHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ transaction_id: transactionId }),
+    });
+    if (!response.ok) throw await parseError(response, 'No se pudo verificar el pago en Wompi');
+    return response.json();
+  },
+
+  async listPayments(): Promise<PaymentRecord[]> {
+    const response = await fetch(`${API_BASE_URL}/billing/payments`, { headers: buildHeaders() });
+    if (!response.ok) throw await parseError(response, 'No se pudo cargar el historial de pagos');
+    return response.json();
   },
 };

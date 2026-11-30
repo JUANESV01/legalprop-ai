@@ -51,6 +51,7 @@ from app.models.schemas.auth import (
     SecurityLogItem,
     UserProfile,
 )
+from app.services.plan_service import is_user_pro
 from app.services.rag_engine import rag_engine
 
 router = APIRouter()
@@ -97,6 +98,9 @@ def _build_user_profile(user: User, db: Session) -> UserProfile:
         has_recovery_code=bool(user.recovery_code_hash),
         privacy_policy_version=user.privacy_policy_version,
         privacy_policy_accepted_at=user.privacy_policy_accepted_at,
+        plan="pro" if is_user_pro(user) else (user.plan or "free"),
+        is_pro=is_user_pro(user),
+        plan_expires_at=user.plan_expires_at if is_user_pro(user) else None,
         created_at=user.created_at,
         documents_count=docs_count,
         conversations_count=convs_count,

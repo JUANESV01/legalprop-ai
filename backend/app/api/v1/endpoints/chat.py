@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from app.core.rate_limiter import get_trusted_client_ip, rate_limiter
 from app.core.security import (
+    anonymize_client_ip,
     get_guest_session_id,
     get_optional_user,
     resolve_optional_user_detached,
@@ -28,6 +29,7 @@ from app.models.schemas.chat import (
 from app.services.ai_orchestrator import ai_orchestrator
 from app.services.draft_export_service import is_document_draft_request
 from app.services.ipc_service import ipc_service
+from app.services.plan_service import check_and_consume_chat_quota
 from app.services.rag_engine import rag_engine
 from app.services.web_search import should_trigger_web_search, web_search_service
 
@@ -440,6 +442,13 @@ async def query_chat(
             detail="La consulta jurídica no puede estar vacía.",
         )
 
+    check_and_consume_chat_quota(
+        db=db,
+        user=current_user,
+        ip_hash=anonymize_client_ip(http_request),
+        requested_provider=request.ai_provider,
+    )
+
     t0 = time.perf_counter()
     prep = await _prepare_chat_context(request, current_user, guest_session_id, db)
     conv: Conversation = prep["conversation"]
@@ -548,13 +557,22 @@ async def stream_chat(
 
     # Sesión corta de BD cerrada ANTES de iniciar el stream SSE (0 conexiones retenidas — RNF07)
     class _DetachedUserProxy:
-        def __init__(self, info: Dict[str, str]):
+        def __init__(self, info: Dict[str, Any]):
             self.id = info["id"]
             self.role = info["role"]
+            self.plan = info.get("plan", "free")
+            self.plan_expires_at = info.get("plan_expires_at")
 
     user_proxy: Optional[Any] = _DetachedUserProxy(user_info) if user_info else None
+    ip_hash = anonymize_client_ip(http_request)
     prep_db = SessionLocal()
     try:
+        check_and_consume_chat_quota(
+            db=prep_db,
+            user=user_proxy,
+            ip_hash=ip_hash,
+            requested_provider=request.ai_provider,
+        )
         prep = await _prepare_chat_context(request, user_proxy, guest_session_id, prep_db)
         conv_id = prep["conversation"].id
         conv_title = prep["conversation"].title

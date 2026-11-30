@@ -43,7 +43,7 @@ class AIOrchestrator:
             },
             "grok": {
                 "enabled": settings.is_xai_configured,
-                "model": settings.XAI_MODEL,
+                "model": settings.XAI_MODEL or None,
                 "label": "Grok AI",
                 "description": "xAI Grok para razonamiento y revisión contractual",
             },
@@ -78,8 +78,6 @@ class AIOrchestrator:
             return _append_available(["gemini", "nemotron", "grok"])
 
         # Modo automático ("auto"): Gemini primero (soporta Google Search Grounding), failover a Nemotron y Grok
-        if enable_google_search:
-            return _append_available(["gemini", "nemotron", "grok"])
         return _append_available(["gemini", "nemotron", "grok"])
 
     async def generate_response_with_sources(
@@ -157,7 +155,7 @@ class AIOrchestrator:
                 }
             except Exception as exc:
                 last_error = exc
-                fallback_reason = f"{provider} no disponible ({str(exc)[:90]})"
+                fallback_reason = f"{provider} no disponible"
                 logger.warning(f"Orquestador: fallo en proveedor '{provider}', probando respaldo: {exc}")
 
         raise RuntimeError(f"Todos los proveedores de IA fallaron: {last_error}")

@@ -474,7 +474,13 @@ export const apiService = {
 
   async updateAdminUser(
     userId: string,
-    payload: { role?: UserRole; is_active?: boolean; unlock?: boolean }
+    payload: {
+      role?: UserRole;
+      is_active?: boolean;
+      unlock?: boolean;
+      plan?: 'free' | 'pro';
+      pro_days?: number;
+    }
   ): Promise<AdminUserItem> {
     const response = await fetch(`${API_BASE_URL}/admin/users/${userId}`, {
       method: 'PATCH',

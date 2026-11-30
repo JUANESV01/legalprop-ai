@@ -197,6 +197,9 @@ export interface AdminUserItem {
   full_name: string;
   email: string;
   role: UserRole;
+  plan?: string;
+  is_pro?: boolean;
+  plan_expires_at?: string | null;
   is_active: boolean;
   is_locked: boolean;
   documents_count: number;

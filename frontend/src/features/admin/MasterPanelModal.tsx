@@ -116,6 +116,28 @@ export const MasterPanelModal: React.FC<MasterPanelModalProps> = ({
     }
   };
 
+  const handlePlanChange = async (
+    u: AdminUserItem,
+    plan: 'free' | 'pro',
+    pro_days?: number
+  ) => {
+    try {
+      await apiService.updateAdminUser(u.id, { plan, pro_days });
+      setFeedback({
+        type: 'ok',
+        text:
+          plan === 'free'
+            ? `${u.full_name} regresó a Plan Gratis.`
+            : pro_days && pro_days > 0
+            ? `Se asignaron +${pro_days} días de LegalProp Pro a ${u.full_name}.`
+            : `Se activó LegalProp Pro permanente (cortesía) para ${u.full_name}.`,
+      });
+      loadAll();
+    } catch (e: any) {
+      setFeedback({ type: 'err', text: e.message });
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn"
@@ -285,8 +307,15 @@ export const MasterPanelModal: React.FC<MasterPanelModalProps> = ({
                       className="p-3 rounded-xl bg-cream-50/70 border border-cream-200 flex flex-wrap items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+                        <div className="font-semibold text-slate-900 flex items-center gap-1.5 flex-wrap">
                           <span>{u.full_name}</span>
+                          {u.is_pro && u.role !== 'master' && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-teal-100 text-teal-900 font-bold">
+                              {u.plan_expires_at
+                                ? `PRO · hasta ${new Date(u.plan_expires_at).toLocaleDateString('es-CO')}`
+                                : 'PRO Permanente'}
+                            </span>
+                          )}
                           {!u.is_active && (
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">
                               Inactivo
@@ -303,7 +332,38 @@ export const MasterPanelModal: React.FC<MasterPanelModalProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {u.role !== 'master' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handlePlanChange(u, 'pro', 30)}
+                              className="px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-200 text-[11px] font-semibold text-teal-900"
+                              title="Regalar +30 días de Plan Pro"
+                            >
+                              +30d Pro
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handlePlanChange(u, 'pro', 0)}
+                              className="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[11px] font-semibold text-emerald-900"
+                              title="Dar Plan Pro permanente de cortesía"
+                            >
+                              Pro gratis
+                            </button>
+                            {u.is_pro && (
+                              <button
+                                type="button"
+                                onClick={() => handlePlanChange(u, 'free')}
+                                className="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 text-[11px] text-rose-700"
+                                title="Volver al Plan Gratis"
+                              >
+                                Quitar Pro
+                              </button>
+                            )}
+                          </>
+                        )}
+
                         <select
                           value={u.role}
                           onChange={(e) => handleRoleChange(u.id, e.target.value as UserRole)}

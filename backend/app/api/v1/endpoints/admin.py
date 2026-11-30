@@ -9,10 +9,10 @@ Incluye:
 
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, List, Literal, Optional
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.core.config import settings
@@ -20,6 +20,7 @@ from app.core.security import anonymize_client_ip, require_master_user
 from app.db.database import DB_ENGINE_NAME, SessionLocal, get_db
 from app.models.db_models import AuditLog, Conversation, DocumentRecord, Message, User
 from app.models.schemas.auth import SecurityLogItem
+from app.services.plan_service import is_user_pro
 from app.services.rag_engine import rag_engine
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,9 @@ class AdminUserItem(BaseModel):
     full_name: str
     email: str
     role: str
+    plan: str = "free"
+    is_pro: bool = False
+    plan_expires_at: Optional[datetime] = None
     is_active: bool
     is_locked: bool
     documents_count: int
@@ -42,6 +46,8 @@ class AdminUserUpdateRequest(BaseModel):
     role: Optional[Literal["inquilino", "propietario", "administrador", "master"]] = None
     is_active: Optional[bool] = None
     unlock: Optional[bool] = None
+    plan: Optional[Literal["free", "pro"]] = None
+    pro_days: Optional[int] = Field(None, ge=0, le=3650)
 
 
 @router.get("/overview", summary="Métricas generales de LegalProp AI (solo Master)")
@@ -104,6 +110,9 @@ def list_users_admin(
             full_name=u.full_name,
             email=u.email,
             role=u.role,
+            plan="pro" if is_user_pro(u) else (u.plan or "free"),
+            is_pro=is_user_pro(u),
+            plan_expires_at=u.plan_expires_at if is_user_pro(u) else None,
             is_active=u.is_active,
             is_locked=bool(u.locked_until and u.locked_until > now),
             documents_count=doc_counts.get(u.id, 0),
@@ -159,6 +168,25 @@ def update_user_admin(
         target.failed_attempts = 0
         target.locked_until = None
         changes.append("desbloqueado")
+    if payload.plan is not None:
+        now_dt = datetime.utcnow()
+        if payload.plan == "free":
+            target.plan = "free"
+            target.plan_expires_at = None
+            changes.append("plan=free")
+        else:
+            target.plan = "pro"
+            if payload.pro_days is not None and payload.pro_days > 0:
+                base_start = (
+                    target.plan_expires_at
+                    if (target.plan_expires_at and target.plan_expires_at > now_dt)
+                    else now_dt
+                )
+                target.plan_expires_at = base_start + timedelta(days=payload.pro_days)
+                changes.append(f"plan=pro (+{payload.pro_days}d)")
+            else:
+                target.plan_expires_at = None
+                changes.append("plan=pro (permanente)")
 
     target.updated_at = datetime.utcnow()
     db.add(
@@ -179,6 +207,9 @@ def update_user_admin(
         full_name=target.full_name,
         email=target.email,
         role=target.role,
+        plan="pro" if is_user_pro(target) else (target.plan or "free"),
+        is_pro=is_user_pro(target),
+        plan_expires_at=target.plan_expires_at if is_user_pro(target) else None,
         is_active=target.is_active,
         is_locked=bool(target.locked_until and target.locked_until > now),
         documents_count=db.query(DocumentRecord).filter(DocumentRecord.owner_id == target.id).count(),

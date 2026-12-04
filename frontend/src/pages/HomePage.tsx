@@ -10,13 +10,18 @@ import {
   Globe,
   BookOpen,
   Send,
+  Smartphone,
+  Download,
+  Check,
 } from 'lucide-react';
 import { Logo } from '../components/Logo';
+import { ANDROID_APK_URL } from '../components/MobileAppModal';
 import { UserProfile } from '../types';
 
 interface HomePageProps {
   user: UserProfile | null;
   onNavigate: (path: string) => void;
+  onOpenMobileApp?: () => void;
 }
 
 const QUICK_HOME_PROMPTS = [
@@ -25,7 +30,7 @@ const QUICK_HOME_PROMPTS = [
   '¿La administración puede cobrarme multa sin debido proceso?',
 ];
 
-export const HomePage: React.FC<HomePageProps> = ({ user, onNavigate }) => {
+export const HomePage: React.FC<HomePageProps> = ({ user, onNavigate, onOpenMobileApp }) => {
   const [heroQuestion, setHeroQuestion] = useState('');
 
   const handleHeroSubmit = (e: React.FormEvent) => {
@@ -60,6 +65,9 @@ export const HomePage: React.FC<HomePageProps> = ({ user, onNavigate }) => {
             </a>
             <a href="#privacidad" className="hover:text-slate-950 transition-colors">
               Privacidad
+            </a>
+            <a href="#descargar" className="text-teal-800 font-semibold hover:text-teal-950 transition-colors">
+              Descargar app
             </a>
           </nav>
 
@@ -170,6 +178,17 @@ export const HomePage: React.FC<HomePageProps> = ({ user, onNavigate }) => {
                   <Calculator className="w-4 h-4 text-teal-700" />
                   <span>Calcular reajuste IPC</span>
                 </button>
+
+                {onOpenMobileApp && (
+                  <button
+                    type="button"
+                    onClick={onOpenMobileApp}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-50 hover:bg-teal-100/80 border border-teal-200 text-teal-900 text-xs sm:text-sm font-semibold transition-colors"
+                  >
+                    <Smartphone className="w-4 h-4 text-teal-700" />
+                    <span>Descargar para Android (.APK)</span>
+                  </button>
+                )}
               </div>
 
               {!user && (
@@ -379,6 +398,82 @@ export const HomePage: React.FC<HomePageProps> = ({ user, onNavigate }) => {
             </div>
           </div>
         </section>
+
+        {/* Apartado oficial de descarga móvil (Android .APK + iPhone Safari) */}
+        <section id="descargar" className="border-t border-cream-200 bg-cream-100 py-16">
+          <div className="max-w-6xl mx-auto px-5 sm:px-8">
+            <div className="rounded-3xl bg-teal-950 text-cream-50 p-7 sm:p-10 shadow-elevated overflow-hidden relative">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div className="lg:col-span-7 space-y-4">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-teal-100 text-xs font-semibold">
+                    <Smartphone className="w-3.5 h-3.5 text-amber-200" aria-hidden="true" />
+                    <span>App Móvil Oficial · Gratis para Android y iPhone</span>
+                  </div>
+
+                  <div className="flex items-center gap-4">
+                    <img
+                      src="/icon-512.png"
+                      alt="Ícono oficial de LegalProp AI"
+                      className="w-16 h-16 rounded-2xl shadow-lg border border-white/15 shrink-0"
+                    />
+                    <div>
+                      <h2 className="text-2xl sm:text-3xl font-bold text-white font-display leading-tight">
+                        Lleva LegalProp AI en tu celular
+                      </h2>
+                      <p className="text-xs sm:text-sm text-teal-100/90 mt-1">
+                        Descarga directa del instalador oficial Android (.APK) o úsala en iPhone a pantalla completa.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs text-cream-100/90">
+                    <div className="flex items-center gap-2">
+                      <Check className="w-4 h-4 text-emerald-300 shrink-0" aria-hidden="true" />
+                      <span>Escáner OCR de contratos con tu cámara</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Check className="w-4 h-4 text-emerald-300 shrink-0" aria-hidden="true" />
+                      <span>Calculadora IPC y constancias en PDF</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Check className="w-4 h-4 text-emerald-300 shrink-0" aria-hidden="true" />
+                      <span>Sincronizada con tu cuenta web y plan Pro</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Check className="w-4 h-4 text-emerald-300 shrink-0" aria-hidden="true" />
+                      <span>100% gratis · Sin tiendas intermediarias</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 flex flex-col gap-3 bg-white/5 border border-white/10 rounded-2xl p-5">
+                  <a
+                    href={ANDROID_APK_URL}
+                    download="LegalProp_IA.apk"
+                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl bg-cream-50 hover:bg-white text-teal-950 text-sm font-bold shadow-soft transition-colors"
+                  >
+                    <Download className="w-4 h-4 text-teal-800" aria-hidden="true" />
+                    <span>Descargar para Android (.APK)</span>
+                  </a>
+                  <p className="text-[11px] text-teal-100/80 text-center">
+                    LegalProp_IA.apk · Versión 1.0.0 · 73 MB · Instalación directa
+                  </p>
+
+                  {onOpenMobileApp && (
+                    <button
+                      type="button"
+                      onClick={onOpenMobileApp}
+                      className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold transition-colors"
+                    >
+                      <Smartphone className="w-3.5 h-3.5 text-amber-200" aria-hidden="true" />
+                      <span>¿Usas iPhone? Ver cómo instalar en iOS</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
       {/* Pie de página */}
@@ -397,6 +492,18 @@ export const HomePage: React.FC<HomePageProps> = ({ user, onNavigate }) => {
               >
                 Política de Datos y Términos (Ley 1581)
               </button>
+              {onOpenMobileApp && (
+                <>
+                  {' '}•{' '}
+                  <button
+                    type="button"
+                    onClick={onOpenMobileApp}
+                    className="text-teal-800 font-medium hover:underline"
+                  >
+                    Descargar App Android (.APK) / iPhone
+                  </button>
+                </>
+              )}
             </div>
           </div>
           <p className="max-w-md text-[11px] text-slate-500 leading-relaxed sm:text-right">

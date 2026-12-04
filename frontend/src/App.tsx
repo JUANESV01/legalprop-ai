@@ -8,6 +8,8 @@ import { DocumentUploader } from './features/documents/DocumentUploader';
 import { DocumentList } from './features/documents/DocumentList';
 import { LegalDisclaimer } from './components/LegalDisclaimer';
 import { AboutModal } from './components/AboutModal';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import { MobileAppModal } from './components/MobileAppModal';
 import { AccountProfileModal, AuthTab } from './features/auth/AuthModal';
 import { IpcCalculatorModal } from './features/tools/IpcCalculatorModal';
 import { MasterPanelModal } from './features/admin/MasterPanelModal';
@@ -49,6 +51,7 @@ export const App: React.FC = () => {
   const [isDocModalOpen, setIsDocModalOpen] = useState(false);
   const [docModalDefaultPublic, setDocModalDefaultPublic] = useState(false);
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false);
+  const [isMobileAppModalOpen, setIsMobileAppModalOpen] = useState(false);
   const [isIpcModalOpen, setIsIpcModalOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isMasterPanelOpen, setIsMasterPanelOpen] = useState(false);
@@ -663,7 +666,19 @@ export const App: React.FC = () => {
 
   // --- RUTA 1: / (Landing page principal) ---
   if (route.page === 'home') {
-    return <HomePage user={user} onNavigate={(path) => navigate(path)} />;
+    return (
+      <>
+        <HomePage
+          user={user}
+          onNavigate={(path) => navigate(path)}
+          onOpenMobileApp={() => setIsMobileAppModalOpen(true)}
+        />
+        <MobileAppModal
+          isOpen={isMobileAppModalOpen}
+          onClose={() => setIsMobileAppModalOpen(false)}
+        />
+      </>
+    );
   }
 
   // --- RUTA 2: /login (Inicio de sesión, Registro y Recuperación) ---
@@ -707,7 +722,7 @@ export const App: React.FC = () => {
   const userDocuments = documents.filter((d) => !d.is_public);
 
   return (
-    <div className="flex flex-col h-screen bg-cream-100 text-slate-800 font-sans selection:bg-teal-100 selection:text-teal-900 overflow-hidden">
+    <div className="flex flex-col h-[100dvh] bg-cream-100 text-slate-800 font-sans selection:bg-teal-100 selection:text-teal-900 overflow-hidden">
       <a
         href="#main-chat"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-teal-800 focus:text-white focus:rounded-lg focus:text-xs focus:font-semibold"
@@ -719,13 +734,18 @@ export const App: React.FC = () => {
         sidebarOpen={sidebarOpen}
         userDocsCount={userDocuments.length}
         conversationTitle={conversationTitle}
+        planStatus={planStatus}
+        hasMessages={messages.length > 0}
         onToggleSidebar={() => setSidebarOpen((v) => !v)}
         onGoHome={() => navigate('/')}
+        onNewConversation={handleNewConversation}
         onOpenDocuments={() => {
           setDocModalDefaultPublic(false);
           setIsDocModalOpen(true);
         }}
         onOpenIpc={() => setIsIpcModalOpen(true)}
+        onOpenPricing={() => handleOpenPricing()}
+        onOpenMobileApp={() => setIsMobileAppModalOpen(true)}
       />
 
       <div className="flex flex-1 overflow-hidden relative">
@@ -757,6 +777,7 @@ export const App: React.FC = () => {
           }}
           onOpenIpc={() => setIsIpcModalOpen(true)}
           onOpenMasterPanel={() => setIsMasterPanelOpen(true)}
+          onOpenMobileApp={() => setIsMobileAppModalOpen(true)}
         />
 
         <main id="main-chat" className="flex-1 flex flex-col min-w-0 bg-cream-100 relative">
@@ -811,7 +832,45 @@ export const App: React.FC = () => {
         </main>
       </div>
 
-      <LegalDisclaimer />
+      <div className="hidden md:block">
+        <LegalDisclaimer />
+      </div>
+
+      {/* Barra inferior táctil exclusiva para teléfonos (< 768px) */}
+      <MobileBottomNav
+        historyOpen={sidebarOpen}
+        docsOpen={isDocModalOpen}
+        ipcOpen={isIpcModalOpen}
+        profileOpen={isProfileModalOpen}
+        userDocsCount={userDocuments.length}
+        selectedDocsCount={selectedDocIds.length}
+        hasCategoryFilter={Boolean(selectedCategory)}
+        user={user}
+        onOpenHistory={() => setSidebarOpen((v) => !v)}
+        onGoToChat={() => {
+          setSidebarOpen(false);
+          setIsDocModalOpen(false);
+          setIsIpcModalOpen(false);
+          setIsProfileModalOpen(false);
+        }}
+        onOpenDocuments={() => {
+          setSidebarOpen(false);
+          setDocModalDefaultPublic(false);
+          setIsDocModalOpen(true);
+        }}
+        onOpenIpc={() => {
+          setSidebarOpen(false);
+          setIsIpcModalOpen(true);
+        }}
+        onOpenAccount={() => {
+          setSidebarOpen(false);
+          if (user) {
+            setIsProfileModalOpen(true);
+          } else {
+            handleOpenAuthRoute('login');
+          }
+        }}
+      />
 
       {/* Panel lateral de Documentos */}
       {isDocModalOpen && (
@@ -903,6 +962,10 @@ export const App: React.FC = () => {
       />
 
       <AboutModal isOpen={isAboutModalOpen} onClose={() => setIsAboutModalOpen(false)} />
+      <MobileAppModal
+        isOpen={isMobileAppModalOpen}
+        onClose={() => setIsMobileAppModalOpen(false)}
+      />
     </div>
   );
 };

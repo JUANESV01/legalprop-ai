@@ -16,6 +16,7 @@ import {
   Crown,
   FolderOpen,
   Shield,
+  Smartphone,
 } from 'lucide-react';
 import { ConversationSummary, PlanStatusResponse, UserProfile } from '../types';
 import { AuthTab } from '../features/auth/AuthModal';
@@ -41,6 +42,7 @@ interface SidebarProps {
   onOpenDocuments: () => void;
   onOpenIpc: () => void;
   onOpenMasterPanel: () => void;
+  onOpenMobileApp?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -64,6 +66,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenDocuments,
   onOpenIpc,
   onOpenMasterPanel,
+  onOpenMobileApp,
 }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -87,7 +90,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   ];
 
   const innerContent = (
-    <div className="w-72 h-full bg-cream-150 border-r border-cream-200 flex flex-col justify-between select-none">
+    <div className="w-full md:w-72 h-full bg-cream-150 md:border-r border-cream-200 flex flex-col justify-between select-none">
       {/* Parte superior: Nueva consulta */}
       <div className="p-3 space-y-2">
         <div className="flex items-center gap-1.5">
@@ -324,6 +327,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <span>Calculadora IPC</span>
         </button>
 
+        {onOpenMobileApp && (
+          <button
+            type="button"
+            onClick={() => {
+              onOpenMobileApp();
+              onCloseMobile();
+            }}
+            className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-slate-700 hover:bg-cream-200/70 hover:text-slate-950 transition-colors"
+          >
+            <span className="flex items-center gap-2.5">
+              <Smartphone className="w-3.5 h-3.5 text-teal-700" />
+              <span className="font-medium">Descargar app</span>
+            </span>
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200">
+              Android
+            </span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => {
@@ -409,11 +431,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {innerContent}
       </aside>
 
-      {/* Móvil / Tableta: cajón deslizable */}
+      {/* Tableta (md..lg): cajón lateral clásico */}
       {isOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden flex">
+        <div className="hidden md:flex lg:hidden fixed inset-0 z-40">
           <div className="fixed inset-0 bg-slate-900/35 backdrop-blur-xs" onClick={onCloseMobile} />
           <div className="relative z-50 h-full animate-fadeIn">{innerContent}</div>
+        </div>
+      )}
+
+      {/* Teléfono (< md): Bottom Sheet desplegable desde abajo (ergonómico para el pulgar) */}
+      {isOpen && (
+        <div className="md:hidden fixed inset-0 z-40 flex flex-col justify-end">
+          <div
+            className="fixed inset-0 bg-slate-900/45 backdrop-blur-xs"
+            onClick={onCloseMobile}
+            aria-hidden="true"
+          />
+          <div className="relative z-50 w-full max-h-[84dvh] bg-cream-150 rounded-t-3xl border-t border-cream-200 shadow-2xl overflow-hidden flex flex-col pb-safe animate-slideUp">
+            <div className="pt-2.5 pb-1 flex justify-center shrink-0 bg-cream-150">
+              <div className="w-10 h-1 rounded-full bg-cream-300" />
+            </div>
+            <div className="flex-1 min-h-0 overflow-hidden">{innerContent}</div>
+          </div>
         </div>
       )}
     </>

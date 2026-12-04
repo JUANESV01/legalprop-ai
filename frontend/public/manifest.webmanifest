@@ -1,0 +1,25 @@
+{
+  "name": "LegalProp AI",
+  "short_name": "LegalProp",
+  "description": "Asistente legal inteligente en Colombia para propiedad horizontal, arriendos y contratos.",
+  "start_url": "/chat/new",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F5F1E8",
+  "theme_color": "#0E5450",
+  "lang": "es-CO",
+  "icons": [
+    {
+      "src": "/icon-512.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png"
+    }
+  ]
+}

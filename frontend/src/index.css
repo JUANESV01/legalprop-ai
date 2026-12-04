@@ -3,9 +3,20 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
   body {
     @apply bg-cream-100 text-slate-800 selection:bg-teal-100 selection:text-teal-900 font-sans antialiased;
     background-color: #F5F1E8;
+    overflow-wrap: break-word;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 
   /* Accesibilidad WCAG 2.1 AA: foco visible por teclado en todos los elementos interactivos */
@@ -19,6 +30,18 @@
   }
 }
 
+/* Contención de scroll en modales nativos <dialog> (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -29,6 +52,14 @@
 }
 
 @layer utilities {
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .pb-safe {
+    padding-bottom: max(0.35rem, env(safe-area-inset-bottom, 0px));
+  }
+
   .glass-card {
     background: #FAF8F3;
     border: 1px solid #E5DDCF;
@@ -93,6 +124,21 @@
   }
 }
 
+@keyframes slideUpSheet {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .animate-fadeIn {
   animation: fadeIn 0.25s ease-out forwards;
+}
+
+.animate-slideUp {
+  animation: slideUpSheet 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }

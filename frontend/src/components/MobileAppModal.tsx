@@ -6,8 +6,10 @@ interface MobileAppModalProps {
   onClose: () => void;
 }
 
-const DEFAULT_APK_URL = '/downloads/LegalProp_IA.apk';
+const DEFAULT_APK_URL = '/downloads/legalprop_ai_v1.2.5.apk';
 
+export const ANDROID_APK_VERSION = '1.2.5';
+export const ANDROID_APK_FILENAME = 'legalprop_ai_v1.2.5.apk';
 export const ANDROID_APK_URL: string =
   (import.meta as any).env?.VITE_ANDROID_APK_URL?.trim() || DEFAULT_APK_URL;
 
@@ -79,7 +81,7 @@ export const MobileAppModal: React.FC<MobileAppModalProps> = ({ isOpen, onClose 
           </div>
           <div>
             <h2 className="text-sm font-bold text-slate-900">App nativa para Android</h2>
-            <p className="text-[11px] text-slate-500">v1.0.0 · 73 MB · Instalador oficial (.APK) gratis</p>
+            <p className="text-[11px] text-slate-500">v{ANDROID_APK_VERSION} · 73 MB · Instalador oficial (.APK) gratis</p>
           </div>
         </div>
         {platform === 'android' && (
@@ -102,11 +104,11 @@ export const MobileAppModal: React.FC<MobileAppModalProps> = ({ isOpen, onClose 
 
       <a
         href={ANDROID_APK_URL}
-        download="LegalProp_IA.apk"
+        download={ANDROID_APK_FILENAME}
         className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-semibold transition-colors"
       >
         <Download className="w-4 h-4" aria-hidden="true" />
-        <span>Descargar LegalProp_IA.apk (73 MB)</span>
+        <span>Descargar LegalProp AI v{ANDROID_APK_VERSION} (.APK)</span>
       </a>
 
       <p className="text-[11px] text-slate-500 leading-relaxed">

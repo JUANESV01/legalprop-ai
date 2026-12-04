@@ -512,21 +512,23 @@ app.include_router(api_router, prefix=settings.API_V1_STR)
 FRONTEND_DIST_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", "frontend", "dist"))
 FRONTEND_ASSETS_DIR = os.path.join(FRONTEND_DIST_DIR, "assets")
 FRONTEND_INDEX_HTML = os.path.join(FRONTEND_DIST_DIR, "index.html")
-ANDROID_APK_PATH = os.path.realpath(os.path.join(os.path.dirname(__file__), "downloads", "LegalProp_IA.apk"))
+ANDROID_APK_FILENAME = "legalprop_ai_v1.2.5.apk"
+ANDROID_APK_PATH = os.path.realpath(os.path.join(os.path.dirname(__file__), "downloads", ANDROID_APK_FILENAME))
 
 if os.path.isdir(FRONTEND_ASSETS_DIR):
     app.mount("/assets", StaticFiles(directory=FRONTEND_ASSETS_DIR), name="frontend-assets")
 
 
+@app.api_route("/downloads/legalprop_ai_v1.2.5.apk", methods=["GET", "HEAD"], include_in_schema=False)
 @app.api_route("/downloads/LegalProp_IA.apk", methods=["GET", "HEAD"], include_in_schema=False)
 def download_android_apk():
-    """Sirve el instalador oficial Android (.apk) en streaming directo desde disco."""
+    """Sirve el instalador oficial Android v1.2.5 (.apk) en streaming directo desde disco."""
     if not os.path.isfile(ANDROID_APK_PATH):
         raise HTTPException(status_code=404, detail="Instalador Android no disponible.")
     return FileResponse(
         ANDROID_APK_PATH,
         media_type="application/vnd.android.package-archive",
-        filename="LegalProp_IA.apk",
+        filename=ANDROID_APK_FILENAME,
         headers={"Cache-Control": "public, max-age=3600"},
     )
 

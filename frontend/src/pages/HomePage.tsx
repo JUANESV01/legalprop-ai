@@ -15,7 +15,11 @@ import {
   Check,
 } from 'lucide-react';
 import { Logo } from '../components/Logo';
-import { ANDROID_APK_URL } from '../components/MobileAppModal';
+import {
+  ANDROID_APK_FILENAME,
+  ANDROID_APK_URL,
+  ANDROID_APK_VERSION,
+} from '../components/MobileAppModal';
 import { UserProfile } from '../types';
 
 interface HomePageProps {
@@ -449,14 +453,14 @@ export const HomePage: React.FC<HomePageProps> = ({ user, onNavigate, onOpenMobi
                 <div className="lg:col-span-5 flex flex-col gap-3 bg-white/5 border border-white/10 rounded-2xl p-5">
                   <a
                     href={ANDROID_APK_URL}
-                    download="LegalProp_IA.apk"
+                    download={ANDROID_APK_FILENAME}
                     className="w-full min-h-[48px] inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl bg-cream-50 hover:bg-white text-teal-950 text-sm font-bold shadow-soft transition-colors"
                   >
                     <Download className="w-4 h-4 text-teal-800" aria-hidden="true" />
                     <span>Descargar para Android (.APK)</span>
                   </a>
                   <p className="text-[11px] text-teal-100/80 text-center">
-                    LegalProp_IA.apk · Versión 1.0.0 · 73 MB · Instalación directa
+                    {ANDROID_APK_FILENAME} · Versión {ANDROID_APK_VERSION} · 73 MB · Instalación directa
                   </p>
 
                   {onOpenMobileApp && (
